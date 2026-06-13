@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard de Produção Mineral – Rio Grande do Sul</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root{
+  --primary:#1a3c5e;--primary-light:#2a5a8c;--secondary:#2e7d32;
+  --accent:#e65100;--accent2:#f9a825;--bg:#eef2f7;--card:#fff;
+  --text:#1c2a3a;--muted:#6b7a8d;--border:#d4dce8;
+  --shadow:0 2px 10px rgba(0,0,0,.10);--radius:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+
+header{
+  background:linear-gradient(135deg,var(--primary) 0%,var(--primary-light) 55%,#1b5e20 100%);
+  color:#fff;padding:16px 28px;display:flex;align-items:center;gap:14px;
+  box-shadow:0 3px 12px rgba(0,0,0,.3)
+}
+.logo{font-size:34px}
+header h1{font-size:19px;font-weight:700;letter-spacing:.4px}
+header h1 small{display:block;font-size:11px;font-weight:400;opacity:.8;margin-top:2px}
+.spacer{flex:1}
+#data-range{font-size:11px;opacity:.75;text-align:right;line-height:1.5}
+
+.filters{
+  background:var(--card);border-bottom:2px solid var(--border);
+  padding:11px 28px;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;
+  box-shadow:var(--shadow)
+}
+.fg{display:flex;flex-direction:column;gap:3px}
+.fg label{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.fg select{
+  padding:6px 10px;border:1.5px solid var(--border);border-radius:6px;
+  font-size:13px;color:var(--text);background:#fff;cursor:pointer;min-width:140px;
+  transition:border-color .2s
+}
+.fg select:focus{outline:none;border-color:var(--primary)}
+.btn-r{
+  padding:7px 14px;background:var(--accent);color:#fff;border:none;
+  border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;transition:background .2s;
+  align-self:flex-end;white-space:nowrap
+}
+.btn-r:hover{background:#bf360c}
+
+.kpis{display:flex;gap:14px;padding:18px 28px;flex-wrap:wrap}
+.kpi{
+  flex:1;min-width:170px;background:var(--card);border-radius:var(--radius);
+  padding:16px 20px;box-shadow:var(--shadow);border-left:4px solid;position:relative;overflow:hidden
+}
+.kpi.k1{border-color:var(--primary)}.kpi.k2{border-color:var(--secondary)}
+.kpi.k3{border-color:var(--accent2)}.kpi.k4{border-color:#7b1fa2}
+.kpi-label{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;margin-bottom:5px}
+.kpi-value{font-size:24px;font-weight:700;color:var(--text);line-height:1}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:4px}
+.kpi-icon{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:36px;opacity:.10}
+.unit-breakdown{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.unit-pill{font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;white-space:nowrap}
+.u-t{background:#dbeafe;color:#1e40af}
+.u-m3{background:#dcfce7;color:#166534}
+.u-l{background:#ffedd5;color:#9a3412}
+.u-g{background:#f3e8ff;color:#6b21a8}
+.u-kg{background:#fef9c3;color:#854d0e}
+.u-m2{background:#e0f2fe;color:#0c4a6e}
+
+.cg{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:0 28px 14px}
+.cc{background:var(--card);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+.cc.full{grid-column:1/-1}
+.ct{font-size:12px;font-weight:700;color:var(--text);margin-bottom:12px;
+  display:flex;align-items:center;gap:7px;border-bottom:1px solid var(--border);padding-bottom:8px}
+.dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+
+.ms{padding:0 28px 14px}
+.mc{background:var(--card);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+#map{height:460px;border-radius:8px;border:1px solid var(--border)}
+
+.ts{padding:0 28px 28px}
+.tc{background:var(--card);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+.tctrls{display:flex;gap:10px;margin-bottom:12px;align-items:center;flex-wrap:wrap}
+.sb{flex:1;max-width:300px;padding:6px 11px;border:1.5px solid var(--border);border-radius:6px;font-size:13px}
+.sb:focus{outline:none;border-color:var(--primary)}
+.ti{font-size:11px;color:var(--muted);margin-left:auto}
+.tw{overflow-x:auto;max-height:380px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{
+  background:var(--primary);color:#fff;padding:9px 11px;text-align:left;
+  font-weight:600;position:sticky;top:0;z-index:1;cursor:pointer;white-space:nowrap;user-select:none
+}
+thead th:hover{background:var(--primary-light)}
+thead th.asc::after{content:" ↑"}thead th.desc::after{content:" ↓"}
+tbody tr:nth-child(even){background:#f8fafc}
+tbody tr:hover{background:#e8f0fe}
+tbody td{padding:7px 11px;border-bottom:1px solid #f0f0f0;white-space:nowrap}
+.pag{display:flex;gap:5px;margin-top:10px;justify-content:flex-end;align-items:center}
+.pag button{
+  padding:4px 9px;border:1.5px solid var(--border);background:#fff;
+  border-radius:5px;cursor:pointer;font-size:11px;transition:all .2s
+}
+.pag button.active,.pag button:hover{background:var(--primary);color:#fff;border-color:var(--primary)}
+.pag button:disabled{opacity:.4;cursor:default}
+.pag .pi{font-size:11px;color:var(--muted);padding:0 6px}
+
+.badge{display:inline-block;padding:2px 7px;border-radius:9px;font-size:10px;font-weight:700}
+.bs{background:#e3f2fd;color:#1565c0}
+
+#loading{
+  position:fixed;inset:0;background:rgba(20,50,80,.94);display:flex;
+  flex-direction:column;align-items:center;justify-content:center;z-index:9999;color:#fff
+}
+#loading h2{font-size:19px;margin-bottom:14px}
+.pb{width:300px;height:7px;background:rgba(255,255,255,.2);border-radius:4px;overflow:hidden}
+.pf{height:100%;background:var(--accent2);width:0%;transition:width .3s;border-radius:4px}
+#lmsg{margin-top:10px;font-size:12px;opacity:.75}
+
+@media(max-width:800px){
+  .cg{grid-template-columns:1fr}
+  .kpis,.cg,.ms,.ts{padding-left:14px;padding-right:14px}
+  .filters{padding:10px 14px}
+}
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <h2>⛏️ Carregando Dashboard Mineral</h2>
+  <div class="pb"><div class="pf" id="pf"></div></div>
+  <p id="lmsg">Iniciando...</p>
+</div>
+
+<header>
+  <div class="logo">⛏️</div>
+  <div>
+    <h1>Produção Mineral – Rio Grande do Sul
+      <small>Dashboard de Controle de Produção e Arrecadação | CFEM / ANM</small>
+    </h1>
+  </div>
+  <div class="spacer"></div>
+  <div id="data-range">Carregando...</div>
+</header>
+
+<div class="filters">
+  <div class="fg"><label>Ano</label>
+    <select id="f-ano" onchange="applyFilters()"><option value="">Todos os Anos</option></select></div>
+  <div class="fg"><label>Mês</label>
+    <select id="f-mes" onchange="applyFilters()">
+      <option value="">Todos os Meses</option>
+      <option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option>
+      <option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option>
+      <option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option>
+      <option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option>
+    </select></div>
+  <div class="fg"><label>Substância</label>
+    <select id="f-subst" onchange="applyFilters()"><option value="">Todas as Substâncias</option></select></div>
+  <div class="fg"><label>Município</label>
+    <select id="f-muni" onchange="applyFilters()"><option value="">Todos os Municípios</option></select></div>
+  <div class="fg"><label>Empresa</label>
+    <select id="f-emp" onchange="applyFilters()"><option value="">Todas as Empresas</option></select></div>
+  <button class="btn-r" onclick="resetFilters()">✕ Limpar</button>
+</div>
+
+<div class="kpis">
+  <div class="kpi k1"><div class="kpi-label">Quantidade Comercializada</div>
+    <div class="kpi-value" id="kv-qtd">–</div>
+    <div class="unit-breakdown" id="kv-units"></div>
+    <div class="kpi-sub" id="ks-qtd">–</div>
+    <div class="kpi-icon">📦</div></div>
+  <div class="kpi k2"><div class="kpi-label">Valor Arrecadado (R$)</div>
+    <div class="kpi-value" id="kv-val">–</div><div class="kpi-sub" id="ks-val">–</div>
+    <div class="kpi-icon">💰</div></div>
+  <div class="kpi k3"><div class="kpi-label">Empresas (CNPJ)</div>
+    <div class="kpi-value" id="kv-emp">–</div><div class="kpi-sub" id="ks-emp">–</div>
+    <div class="kpi-icon">🏭</div></div>
+  <div class="kpi k4"><div class="kpi-label">Municípios Produtores</div>
+    <div class="kpi-value" id="kv-mun">–</div><div class="kpi-sub" id="ks-mun">–</div>
+    <div class="kpi-icon">📍</div></div>
+</div>
+
+<div class="cg">
+  <div class="cc"><div class="ct"><div class="dot" style="background:var(--primary)"></div>
+    Produção por Mês — <span id="mensal-unit-label" style="color:var(--muted);font-weight:400">por unidade</span></div>
+    <div style="height:210px"><canvas id="ch-mensal"></canvas></div></div>
+  <div class="cc"><div class="ct"><div class="dot" style="background:var(--accent2)"></div>Distribuição por Substância</div>
+    <div style="height:210px"><canvas id="ch-subst"></canvas></div></div>
+  <div class="cc"><div class="ct"><div class="dot" style="background:var(--secondary)"></div>Top 15 Empresas por Volume</div>
+    <div style="height:240px"><canvas id="ch-emp"></canvas></div></div>
+  <div class="cc"><div class="ct"><div class="dot" style="background:var(--accent)"></div>Valor Arrecadado por Ano (R$)</div>
+    <div style="height:240px"><canvas id="ch-anual"></canvas></div></div>
+</div>
+
+<div class="ms"><div class="mc">
+  <div class="ct"><div class="dot" style="background:#1565c0"></div>
+    Mapa de Produção por Município — Passe o mouse para ver detalhes</div>
+  <div id="map"></div>
+</div></div>
+
+<div class="ts"><div class="tc">
+  <div class="ct"><div class="dot" style="background:var(--muted)"></div>Dados Detalhados por Empresa</div>
+  <div class="tctrls">
+    <input class="sb" id="tbl-s" placeholder="🔍 Buscar empresa, município, substância..." oninput="renderTable()">
+    <span class="ti" id="ti"></span>
+  </div>
+  <div class="tw"><table>
+    <thead><tr>
+      <th onclick="sortT('razao')">Empresa</th>
+      <th onclick="sortT('cnpj')">CNPJ</th>
+      <th onclick="sortT('municipio')">Município</th>
+      <th onclick="sortT('substancia')">Substância</th>
+      <th onclick="sortT('ano')">Ano</th>
+      <th onclick="sortT('mes')">Mês</th>
+      <th onclick="sortT('qtd')">Quantidade</th>
+      <th onclick="sortT('valor')">Valor (R$)</th>
+    </tr></thead>
+    <tbody id="tb"></tbody>
+  </table></div>
+  <div class="pag" id="pag"></div>
+</div></div>
+
+<script src="data.js"></script>
+<script>
+// ── Constants ───────────────────────────────────────────────
+const MES_NOMES = ['','Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const CORES = ['#1a3c5e','#2e7d32','#e65100','#6a1b9a','#0277bd','#f57f17',
+               '#4a148c','#00695c','#b71c1c','#1b5e20','#827717','#880e4f','#006064','#33691e','#37474f'];
+
+// D row indices
+const [I_ANO,I_MES,I_CI,I_SI,I_MI,I_CODI,I_UI,I_QTD,I_VAL] = [0,1,2,3,4,5,6,7,8];
+
+// Build cod→lat,lon and cod→nome maps from index arrays
+const coordByIdx = {}; // cod_index → [lat,lon]
+for (let i=0;i<A_COD.length;i++) coordByIdx[i] = A_LAT_LON[i];
+
+// Build muni index → cod index map (for filtering)
+// A_MUNI: names, A_COD: ibge codes, A_MUNI_NOME_BY_COD: name by cod-index
+// We need: from muni_idx (I_MI) → cod_idx (I_CODI)
+// Let's build a lookup: muni name → cod idx
+const muniNameToCodeIdx = {};
+for (let codi=0; codi<A_COD.length; codi++) {
+  const nm = A_MUNI_NOME_BY_COD[codi];
+  if (!muniNameToCodeIdx[nm]) muniNameToCodeIdx[nm] = codi;
+}
+// Also: mi → typical codi (from data)
+const miToCodeIdx = new Int16Array(A_MUNI.length).fill(-1);
+for (const row of D) {
+  if (miToCodeIdx[row[I_MI]] === -1) miToCodeIdx[row[I_MI]] = row[I_CODI];
+}
+
+// ── State ───────────────────────────────────────────────────
+let filtered = D; // indices into D
+let sortCol = 'valor', sortDir = 'desc';
+let pg = 1;
+const PS = 50;
+let tblRows = [];
+let charts = {};
+let map, markerLayer;
+
+// ── Helpers ─────────────────────────────────────────────────
+function fmt(n) {
+  if (n >= 1e9) return (n/1e9).toLocaleString('pt-BR',{maximumFractionDigits:2})+' Bi';
+  if (n >= 1e6) return (n/1e6).toLocaleString('pt-BR',{maximumFractionDigits:2})+' Mi';
+  if (n >= 1e3) return (n/1e3).toLocaleString('pt-BR',{maximumFractionDigits:1})+' Mil';
+  return n.toLocaleString('pt-BR',{maximumFractionDigits:2});
+}
+
+// Unit metadata: raw code → display label, CSS class, long name
+const UNIT_META = {
+  't':  { label:'t',   cls:'u-t',  nome:'Toneladas' },
+  'm3': { label:'m³',  cls:'u-m3', nome:'Metro Cúbico' },
+  'l':  { label:'l',   cls:'u-l',  nome:'Litros' },
+  'g':  { label:'g',   cls:'u-g',  nome:'Gramas' },
+  'kg': { label:'kg',  cls:'u-kg', nome:'Quilogramas' },
+  'm2': { label:'m²',  cls:'u-m2', nome:'Metro Quadrado' },
+};
+// Unit stacking colors for charts (parallel to A_UNID order)
+const UNIT_CHART_COLORS = {
+  't':  'rgba(26,60,94,.80)',
+  'm3': 'rgba(46,125,50,.80)',
+  'l':  'rgba(230,81,0,.80)',
+  'g':  'rgba(106,27,154,.80)',
+  'kg': 'rgba(249,168,37,.90)',
+  'm2': 'rgba(2,119,189,.80)',
+};
+function fmtCNPJ(s) {
+  if (s.length!==14) return s;
+  return `${s.slice(0,2)}.${s.slice(2,5)}.${s.slice(5,8)}/${s.slice(8,12)}-${s.slice(12)}`;
+}
+function setP(pct,msg){ document.getElementById('pf').style.width=pct+'%'; document.getElementById('lmsg').textContent=msg; }
+function destroyChart(id){ if(charts[id]){charts[id].destroy();delete charts[id];} }
+
+// ── Init ────────────────────────────────────────────────────
+function init() {
+  setP(30,'Construindo filtros...');
+  buildFilters();
+  setP(55,'Inicializando mapa...');
+  initMap();
+  setP(75,'Calculando dados...');
+  applyFilters();
+  setP(100,'Pronto!');
+  const anos = A_ANOS;
+  document.getElementById('data-range').innerHTML =
+    `Dados: ${anos[0]} – ${anos[anos.length-1]}<br>${D.length.toLocaleString('pt-BR')} registros`;
+  setTimeout(()=>document.getElementById('loading').style.display='none', 300);
+}
+
+// ── Filters ─────────────────────────────────────────────────
+function buildFilters() {
+  // Anos
+  const anoSel = document.getElementById('f-ano');
+  A_ANOS.forEach(a=>{ const o=document.createElement('option');o.value=a;o.textContent=a;anoSel.appendChild(o); });
+  // Substâncias
+  const sSel = document.getElementById('f-subst');
+  A_SUBST.forEach((s,i)=>{ const o=document.createElement('option');o.value=i;o.textContent=s;sSel.appendChild(o); });
+  // Municípios
+  const mSel = document.getElementById('f-muni');
+  A_MUNI.forEach((m,i)=>{ const o=document.createElement('option');o.value=i;o.textContent=m;mSel.appendChild(o); });
+  // Empresas (sorted by razão)
+  const sorted = A_CNPJ.map((c,i)=>({i,razao:A_RAZAO[i]})).sort((a,b)=>a.razao.localeCompare(b.razao,'pt-BR'));
+  const eSel = document.getElementById('f-emp');
+  sorted.forEach(({i,razao})=>{
+    const o=document.createElement('option');o.value=i;
+    o.textContent=(razao.length>45?razao.slice(0,43)+'…':razao);
+    o.title=`${razao} | ${fmtCNPJ(A_CNPJ[i])}`;
+    eSel.appendChild(o);
+  });
+}
+
+function applyFilters() {
+  const ano  = document.getElementById('f-ano').value;
+  const mes  = document.getElementById('f-mes').value;
+  const si   = document.getElementById('f-subst').value;
+  const mi   = document.getElementById('f-muni').value;
+  const ci   = document.getElementById('f-emp').value;
+
+  filtered = D.filter(r => {
+    if (ano && r[I_ANO] != ano) return false;
+    if (mes && r[I_MES] != mes) return false;
+    if (si  !== '' && r[I_SI] != si) return false;
+    if (mi  !== '' && r[I_MI] != mi) return false;
+    if (ci  !== '' && r[I_CI] != ci) return false;
+    return true;
+  });
+
+  updateKPIs();
+  updateCharts();
+  updateMap();
+  pg = 1;
+  renderTable();
+}
+
+function resetFilters() {
+  ['f-ano','f-mes','f-subst','f-muni','f-emp'].forEach(id=>document.getElementById(id).value='');
+  applyFilters();
+}
+
+// ── KPIs ────────────────────────────────────────────────────
+function updateKPIs() {
+  let val=0;
+  const emps=new Set(), munis=new Set(), substs=new Set();
+  const byUnit = {}; // unitCode → total qty
+  for (const r of filtered) {
+    const u = A_UNID[r[I_UI]];
+    byUnit[u] = (byUnit[u]||0) + r[I_QTD];
+    val += r[I_VAL];
+    emps.add(r[I_CI]); munis.add(r[I_MI]); substs.add(r[I_SI]);
+  }
+
+  // Unit order by volume
+  const unitsSorted = Object.entries(byUnit).sort((a,b)=>b[1]-a[1]);
+  const nUnits = unitsSorted.length;
+
+  // KPI main value: if single unit → "X t"; if multiple → "Múltiplas unidades"
+  if (nUnits === 0) {
+    document.getElementById('kv-qtd').textContent = '–';
+    document.getElementById('kv-units').innerHTML = '';
+  } else if (nUnits === 1) {
+    const [u, q] = unitsSorted[0];
+    const meta = UNIT_META[u] || {label:u, cls:'u-t', nome:u};
+    document.getElementById('kv-qtd').textContent = `${fmt(q)} ${meta.label}`;
+    document.getElementById('kv-units').innerHTML = '';
+  } else {
+    // Show largest unit prominently; list all as pills
+    const [u0, q0] = unitsSorted[0];
+    const meta0 = UNIT_META[u0] || {label:u0, cls:'u-t'};
+    document.getElementById('kv-qtd').textContent = `${fmt(q0)} ${meta0.label}`;
+    document.getElementById('kv-units').innerHTML = unitsSorted.map(([u,q])=>{
+      const m = UNIT_META[u] || {label:u, cls:'u-t'};
+      return `<span class="unit-pill ${m.cls}" title="${m.nome}">${fmt(q)} ${m.label}</span>`;
+    }).join('');
+  }
+
+  document.getElementById('ks-qtd').textContent = `${substs.size} substância(s) · ${nUnits} unidade(s)`;
+  document.getElementById('kv-val').textContent = 'R$ '+fmt(val);
+  document.getElementById('ks-val').textContent = `${new Set(filtered.map(r=>r[I_ANO])).size} ano(s) de referência`;
+  document.getElementById('kv-emp').textContent = emps.size.toLocaleString('pt-BR');
+  document.getElementById('ks-emp').textContent = 'Mineradoras ativas no período';
+  document.getElementById('kv-mun').textContent = munis.size.toLocaleString('pt-BR');
+  document.getElementById('ks-mun').textContent = 'de 497 municípios do RS';
+}
+
+// ── Charts ──────────────────────────────────────────────────
+function updateCharts() {
+  chartMensal(); chartSubst(); chartEmpresas(); chartAnual();
+}
+
+function chartMensal() {
+  destroyChart('mensal');
+
+  // Detect units present in filtered data
+  const unitsPresent = [...new Set(filtered.map(r=>A_UNID[r[I_UI]]))];
+  const singleUnit = unitsPresent.length === 1;
+
+  // Build month keys and per-unit datasets
+  const months = {}; // "YYYY-MM" → label
+  const byUnitMonth = {}; // unitCode → { "YYYY-MM" → qty }
+  for (const r of filtered) {
+    const k = `${r[I_ANO]}-${String(r[I_MES]).padStart(2,'0')}`;
+    if (!months[k]) months[k] = `${MES_NOMES[r[I_MES]]}/${r[I_ANO]}`;
+    const u = A_UNID[r[I_UI]];
+    if (!byUnitMonth[u]) byUnitMonth[u] = {};
+    byUnitMonth[u][k] = (byUnitMonth[u][k]||0) + r[I_QTD];
+  }
+  const sortedKeys = Object.keys(months).sort();
+  const labels = sortedKeys.map(k=>months[k]);
+
+  // Update title
+  const titleEl = document.getElementById('mensal-unit-label');
+  if (singleUnit) {
+    const m = UNIT_META[unitsPresent[0]] || {label:unitsPresent[0],nome:unitsPresent[0]};
+    titleEl.textContent = m.nome + ' (' + m.label + ')';
+  } else {
+    titleEl.textContent = `${unitsPresent.length} unidades (empilhadas)`;
+  }
+
+  // Build one dataset per unit
+  const datasets = Object.entries(byUnitMonth).map(([u, byMonth])=>{
+    const meta = UNIT_META[u] || {label:u, cls:'u-t', nome:u};
+    const color = UNIT_CHART_COLORS[u] || 'rgba(100,100,100,.7)';
+    return {
+      label: `${meta.nome} (${meta.label})`,
+      data: sortedKeys.map(k=>byMonth[k]||0),
+      backgroundColor: color,
+      borderColor: color.replace('.80','.95').replace('.90','1'),
+      borderWidth: 1,
+      borderRadius: singleUnit?3:0,
+      stack: 'qty'
+    };
+  });
+
+  charts['mensal'] = new Chart(document.getElementById('ch-mensal'),{
+    type:'bar',
+    data:{labels, datasets},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{display:!singleUnit, position:'top', labels:{font:{size:9},boxWidth:10,padding:4}},
+        tooltip:{callbacks:{
+          label: c=>{
+            const u = Object.keys(byUnitMonth)[c.datasetIndex];
+            const m = UNIT_META[u]||{label:u};
+            return `${c.dataset.label}: ${fmt(c.raw)} ${m.label}`;
+          }
+        }}
+      },
+      scales:{
+        x:{ticks:{font:{size:9},maxRotation:45}},
+        y:{stacked:true, ticks:{callback:v=>fmt(v)}}
+      }
+    }
+  });
+}
+
+function chartSubst() {
+  destroyChart('subst');
+  // Aggregate per substance, keeping dominant unit per substance
+  const bySi = {}; // si → {qty, units:{u→qty}}
+  for (const r of filtered) {
+    if (!bySi[r[I_SI]]) bySi[r[I_SI]] = {qty:0, units:{}};
+    bySi[r[I_SI]].qty += r[I_QTD];
+    const u = A_UNID[r[I_UI]];
+    bySi[r[I_SI]].units[u] = (bySi[r[I_SI]].units[u]||0) + r[I_QTD];
+  }
+  const sorted = Object.entries(bySi).sort((a,b)=>b[1].qty-a[1].qty);
+  const top = sorted.slice(0,10);
+  const outrosQty = sorted.slice(10).reduce((s,[,v])=>s+v.qty,0);
+  if (outrosQty>0) top.push([-1,{qty:outrosQty,units:{}}]);
+
+  // Build labels with dominant unit
+  const labels = top.map(([k,v])=>{
+    if (k===-1) return 'Outros';
+    const domU = Object.entries(v.units).sort((a,b)=>b[1]-a[1])[0];
+    const uLabel = domU ? (UNIT_META[domU[0]]||{label:domU[0]}).label : '';
+    return `${A_SUBST[k]} (${uLabel})`;
+  });
+
+  charts['subst'] = new Chart(document.getElementById('ch-subst'),{
+    type:'doughnut',
+    data:{
+      labels,
+      datasets:[{data:top.map(([,v])=>v.qty),backgroundColor:CORES,borderWidth:2,borderColor:'#fff'}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{position:'right',labels:{font:{size:9},boxWidth:11,padding:5}},
+        tooltip:{callbacks:{label:c=>{
+          const [si,v] = top[c.dataIndex];
+          if (si===-1) return `Outros: ${fmt(v.qty)}`;
+          const domU = Object.entries(v.units).sort((a,b)=>b[1]-a[1])[0];
+          const uLabel = domU ? (UNIT_META[domU[0]]||{label:domU[0]}).label : '';
+          return `${A_SUBST[si]}: ${fmt(v.qty)} ${uLabel}`;
+        }}}
+      }}
+  });
+}
+
+let _empChartData = []; // accessible for tooltip
+
+function chartEmpresas() {
+  destroyChart('emp');
+  const map = {};
+  for (const r of filtered) {
+    if (!map[r[I_CI]]) map[r[I_CI]] = {razao:A_RAZAO[r[I_CI]], qtd:0, val:0, units:{}};
+    map[r[I_CI]].qtd += r[I_QTD];
+    map[r[I_CI]].val += r[I_VAL];
+    const u = A_UNID[r[I_UI]];
+    map[r[I_CI]].units[u] = (map[r[I_CI]].units[u]||0) + r[I_QTD];
+  }
+  _empChartData = Object.values(map).sort((a,b)=>b.qtd-a.qtd).slice(0,15);
+  const labels = _empChartData.map(e=>e.razao.length>32?e.razao.slice(0,30)+'…':e.razao);
+
+  charts['emp'] = new Chart(document.getElementById('ch-emp'),{
+    type:'bar',
+    data:{labels,datasets:[{label:'Volume',data:_empChartData.map(e=>e.qtd),backgroundColor:CORES,borderRadius:3}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>{
+        const e = _empChartData[c.dataIndex];
+        const domU = e ? Object.entries(e.units).sort((a,b)=>b[1]-a[1])[0] : null;
+        const uLabel = domU ? (UNIT_META[domU[0]]||{label:domU[0]}).label : '';
+        return `${fmt(c.raw)}${uLabel?' '+uLabel:''}`;
+      }}}},
+      scales:{x:{ticks:{callback:v=>fmt(v)}},y:{ticks:{font:{size:9}}}}}
+  });
+}
+
+function chartAnual() {
+  destroyChart('anual');
+  const map = {};
+  for (const r of filtered) {
+    if (!map[r[I_ANO]]) map[r[I_ANO]]={qtd:0,val:0};
+    map[r[I_ANO]].qtd += r[I_QTD]; map[r[I_ANO]].val += r[I_VAL];
+  }
+  const sorted = Object.entries(map).sort((a,b)=>a[0]-b[0]);
+  charts['anual'] = new Chart(document.getElementById('ch-anual'),{
+    type:'bar',
+    data:{labels:sorted.map(([k])=>k),datasets:[{
+      label:'Valor (R$)',data:sorted.map(([,v])=>v.val),
+      backgroundColor:'rgba(230,81,0,.8)',borderColor:'rgba(230,81,0,1)',borderWidth:1,borderRadius:4
+    }]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`R$ ${fmt(c.raw)}`}}},
+      scales:{y:{ticks:{callback:v=>'R$ '+fmt(v)}}}}
+  });
+}
+
+// ── Map ─────────────────────────────────────────────────────
+// RS bounding box for coordinate validation
+const RS_BOUNDS = [[-34.0,-57.9],[-27.0,-49.5]];
+
+function initMap() {
+  map = L.map('map').setView([-29.5,-53.0],7);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',maxZoom:18
+  }).addTo(map);
+  markerLayer = L.layerGroup().addTo(map);
+  // Fit to RS bounds
+  map.fitBounds(RS_BOUNDS,{padding:[10,10]});
+}
+
+function updateMap() {
+  if (!map) return;
+  markerLayer.clearLayers();
+  // Aggregate by cod_idx
+  const byCode = {};
+  for (const r of filtered) {
+    const codi = r[I_CODI];
+    if (!byCode[codi]) byCode[codi] = {nome:A_MUNI_NOME_BY_COD[codi],qtd:0,val:0,substs:{},emps:new Set()};
+    byCode[codi].qtd += r[I_QTD]; byCode[codi].val += r[I_VAL];
+    byCode[codi].substs[r[I_SI]] = (byCode[codi].substs[r[I_SI]]||0)+r[I_QTD];
+    byCode[codi].emps.add(r[I_CI]);
+  }
+  const maxQ = Math.max(...Object.values(byCode).map(m=>m.qtd),1);
+  for (const [codi,m] of Object.entries(byCode)) {
+    const ll = A_LAT_LON[codi];
+    if (!ll||!ll[0]||!ll[1]) continue;
+    // Skip coords clearly outside RS bounds
+    if (ll[0]<-34.1||ll[0]>-26.9||ll[1]<-58.0||ll[1]>-49.2) continue;
+    const radius = 5 + Math.sqrt(m.qtd/maxQ)*30;
+    const topS = Object.entries(m.substs).sort((a,b)=>b[1]-a[1]).slice(0,5)
+      .map(([si,q])=>`<tr><td>${A_SUBST[si]}</td><td style="text-align:right;padding-left:10px">${fmt(q)}</td></tr>`).join('');
+    const pop = `
+      <div style="min-width:210px;font-family:Segoe UI,Arial,sans-serif">
+        <div style="background:#1a3c5e;color:#fff;padding:7px 11px;margin:-12px -12px 8px;font-weight:700;border-radius:3px 3px 0 0;font-size:13px">
+          📍 ${m.nome}
+        </div>
+        <table style="width:100%;font-size:12px;border-collapse:collapse">
+          <tr><td><b>Qtd. Total</b></td><td style="text-align:right">${fmt(m.qtd)}</td></tr>
+          <tr><td><b>Valor Arrecadado</b></td><td style="text-align:right">R$ ${fmt(m.val)}</td></tr>
+          <tr><td><b>Empresas</b></td><td style="text-align:right">${m.emps.size}</td></tr>
+        </table>
+        <div style="margin:7px 0 4px;font-size:10px;font-weight:700;color:#555;text-transform:uppercase">Top Substâncias</div>
+        <table style="width:100%;font-size:11px;border-collapse:collapse">${topS}</table>
+      </div>`;
+    L.circleMarker([ll[0],ll[1]],{
+      radius,fillColor:'#1a3c5e',color:'#fff',weight:1.5,opacity:.9,fillOpacity:.6
+    }).bindPopup(pop).addTo(markerLayer)
+     .on('mouseover',function(e){this.openPopup()});
+  }
+}
+
+// ── Table ───────────────────────────────────────────────────
+function buildTableRows() {
+  const search = document.getElementById('tbl-s').value.toLowerCase();
+  let rows = filtered.map(r => ({
+    razao: A_RAZAO[r[I_CI]], cnpj: A_CNPJ[r[I_CI]],
+    municipio: A_MUNI[r[I_MI]], substancia: A_SUBST[r[I_SI]],
+    ano: r[I_ANO], mes: r[I_MES], qtd: r[I_QTD], valor: r[I_VAL], unidade: A_UNID[r[I_UI]]
+  }));
+  if (search) rows = rows.filter(r=>
+    r.razao.toLowerCase().includes(search)||r.cnpj.includes(search)||
+    r.municipio.toLowerCase().includes(search)||r.substancia.toLowerCase().includes(search)
+  );
+  rows.sort((a,b)=>{
+    let av=a[sortCol],bv=b[sortCol];
+    if (typeof av==='string'){av=av.toLowerCase();bv=bv.toLowerCase();}
+    if(av<bv)return sortDir==='asc'?-1:1; if(av>bv)return sortDir==='asc'?1:-1; return 0;
+  });
+  return rows;
+}
+
+function renderTable() {
+  tblRows = buildTableRows();
+  const tot = tblRows.length;
+  const totPg = Math.max(1,Math.ceil(tot/PS));
+  if (pg>totPg) pg=1;
+  const start=(pg-1)*PS;
+  const page=tblRows.slice(start,start+PS);
+  document.getElementById('tb').innerHTML = page.map(r=>`
+    <tr>
+      <td title="${r.razao}"><b>${r.razao.length>38?r.razao.slice(0,36)+'…':r.razao}</b></td>
+      <td style="font-family:monospace;font-size:11px">${fmtCNPJ(r.cnpj)}</td>
+      <td>${r.municipio}</td>
+      <td><span class="badge bs">${r.substancia}</span></td>
+      <td>${r.ano}</td><td>${MES_NOMES[r.mes]}</td>
+      <td style="text-align:right">${r.qtd.toLocaleString('pt-BR',{maximumFractionDigits:2})} ${r.unidade}</td>
+      <td style="text-align:right;font-weight:600">R$ ${r.valor.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
+    </tr>`).join('');
+  document.getElementById('ti').textContent =
+    `Exibindo ${tot===0?0:start+1}–${Math.min(start+PS,tot)} de ${tot.toLocaleString('pt-BR')} registros`;
+  renderPag(totPg);
+}
+
+function renderPag(totPg) {
+  const el=document.getElementById('pag');
+  const p=[];
+  p.push(`<button onclick="goPg(${pg-1})" ${pg===1?'disabled':''}>‹ Anterior</button>`);
+  const s=Math.max(1,pg-2), e=Math.min(totPg,s+4);
+  if(s>1)p.push(`<button onclick="goPg(1)">1</button><span>…</span>`);
+  for(let i=s;i<=e;i++)p.push(`<button class="${i===pg?'active':''}" onclick="goPg(${i})">${i}</button>`);
+  if(e<totPg)p.push(`<span>…</span><button onclick="goPg(${totPg})">${totPg}</button>`);
+  p.push(`<span class="pi">Pág ${pg} / ${totPg}</span>`);
+  p.push(`<button onclick="goPg(${pg+1})" ${pg===totPg?'disabled':''}>Próximo ›</button>`);
+  el.innerHTML=p.join('');
+}
+
+function goPg(p){ const tot=Math.ceil(tblRows.length/PS); if(p<1||p>tot)return; pg=p; renderTable();
+  document.querySelector('.tc').scrollIntoView({behavior:'smooth'}); }
+
+function sortT(col){
+  if(sortCol===col)sortDir=sortDir==='asc'?'desc':'asc';
+  else{sortCol=col;sortDir=(['razao','municipio','substancia'].includes(col))?'asc':'desc';}
+  document.querySelectorAll('thead th').forEach(th=>{
+    th.classList.remove('asc','desc');
+    if(th.getAttribute('onclick')===`sortT('${col}')`)th.classList.add(sortDir);
+  });
+  pg=1; renderTable();
+}
+
+// ── Start ────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
