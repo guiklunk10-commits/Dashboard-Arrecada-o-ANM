@@ -541,7 +541,7 @@ function chartEmpresas() {
         const uLabel = domU ? (UNIT_META[domU[0]]||{label:domU[0]}).label : '';
         return `${fmt(c.raw)}${uLabel?' '+uLabel:''}`;
       }}}},
-      scales:{x:{ticks:{callback:v=>fmt(v)}},y:{ticks:{font:{size:9}}}}}
+      scales:{x:{ticks:{callback:v=>fmt(v)}},y:{ticks:{font:{size:9},autoSkip:false}}}}
   });
 }
 
